@@ -10,7 +10,8 @@ const CHANNEL = 'https://www.youtube.com/@Roseyal_Home';
 const SUBSCRIBE = CHANNEL + '?sub_confirmation=1';
 const NAME = 'Roseyal Home';
 const FILTER = /فيروز/; // only videos whose title matches go on the site
-// Impressum (required in Germany). The build refuses to publish to a real domain while these are empty.
+const EXCLUDE = /ألمانيا|المانيا|الألماني|germany|deutschland/i; // owner's choice: nothing about Germany on the site
+// Impressum contact details. The build refuses to publish to a real domain while these are empty.
 const OWNER = { name: '', street: '', city: '', email: 'kontakt@fairuziyat.com' };
 
 const TOPICS = [
@@ -31,12 +32,6 @@ const TOPICS = [
     intro: [
       'نحب أن نصوّر الطبيعة كما هي: طريق ترابي بين الحقول، نهر يجري بهدوء، جبال خضراء، وبيوت ريفية في الصباح الباكر. ثم نضع فوقها صوت فيروز، فيصبح المشهد رحلة هادئة تبعد عنكم ضجيج اليوم.',
       'هذه المجموعة لمن يبحث عن أغاني فيروز مع أصوات ومناظر الطبيعة، للاسترخاء أو التأمل أو لبداية يوم رايق. كل الفيديوهات مصوّرة من قبلنا خلال جولاتنا الصباحية.'
-    ] },
-  { slug: 'germany', name: 'فيروز في ألمانيا', title: 'فيروز الصباح من ألمانيا | رحلات بالقطار وطبيعة الريف الألماني',
-    test: v => /ألمانيا|القطار/.test(v.title + v.desc),
-    intro: [
-      'نعيش في ألمانيا، ونحمل معنا صباحات فيروز أينما ذهبنا. في هذه الفيديوهات نأخذكم في رحلة بالقطار بين أرياف ألمانيا، وجولات بين حقولها الخضراء وقراها الهادئة، مع فنجان قهوة وأجمل أغاني فيروز.',
-      'إن كنتم من محبي فيروز في الغربة، أو تحبون اكتشاف الطبيعة الأوروبية بروح عربية، فهذه الصفحة لكم.'
     ] },
 ];
 
@@ -109,6 +104,7 @@ async function loadVideos() {
     console.warn('RSS skipped (offline?):', err.message);
   }
   return videos
+    .filter(v => !EXCLUDE.test(v.title + v.desc))
     .map(v => ({ ...v, t: noEmoji(v.title), p: paras(v.desc) }))
     .map(v => ({ ...v, topics: TOPICS.filter(t => t.test(v)) }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -264,9 +260,9 @@ ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
     });
   }
 
-  // legal pages (Germany: required). Fill in before going live.
+  // legal pages, filled from OWNER
   const o = Object.fromEntries(Object.entries(OWNER).map(([k, v]) => [k, esc(v || `[${k}]`)]));
-  const addr = `${o.name}<br>${o.street}<br>${o.city}<br>Deutschland`;
+  const addr = `${o.name}<br>${o.street}<br>${o.city}`;
   const legal = (url, h, html) => write(url, page({ url, title: `${h} – ${NAME}`, desc: h, img: thumb(top[0].id),
     body: `<div lang="de" dir="ltr"><h1>${h}</h1>${html}</div>` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
   legal('/impressum/', 'Impressum', `<p>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)</p><p>${addr}</p>
