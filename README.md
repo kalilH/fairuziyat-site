@@ -10,7 +10,7 @@ A static website built from `videos.json` by `build.js` (Node 18+, no packages t
 
 ## Before going live (one time)
 1. **Domain.** Register `fairuziyat.com`, for example at Cloudflare Registrar.
-2. **Impressum and Datenschutz.** Fill in `OWNER` at the top of `build.js`. The build will not publish to the real domain while it is empty.
+2. **Contact.** `CONTACT` in `build.js` (kontakt@fairuziyat.com) is shown on every page and on `/privacy/`; Cloudflare Email Routing forwards it to your Gmail.
 3. **GitHub (free).** Create a repo and push this folder. Then in the repo:
    - **Settings → Pages → Source: GitHub Actions**
    - **Settings → Secrets and variables → Actions → Variables → New:** `SITE_URL` = `https://fairuziyat.com`

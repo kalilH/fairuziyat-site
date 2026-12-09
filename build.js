@@ -12,7 +12,7 @@ const NAME = 'Roseyal Home';
 const FILTER = /فيروز/; // only videos whose title matches go on the site
 const EXCLUDE = /ألمانيا|المانيا|الألماني|germany|deutschland/i; // owner's choice: nothing about Germany on the site
 // Impressum contact details. The build refuses to publish to a real domain while these are empty.
-const OWNER = { name: '', street: '', city: '', email: 'kontakt@fairuziyat.com' };
+const CONTACT = 'kontakt@fairuziyat.com'; // Cloudflare Email Routing forwards it to the owner's inbox
 
 const TOPICS = [
   { slug: 'winter', name: 'فيروزيات الشتاء', title: 'فيروزيات الصباح في الشتاء | أغاني فيروز مع أجواء شتوية دافئة',
@@ -160,7 +160,7 @@ ${schema ? ld(schema) : ''}
 <nav><a href="/${GUIDE.slug}/">${GUIDE.name}</a>${TOPICS.map(t => `<a href="/${t.slug}/">${t.name}</a>`).join('')}</nav>
 <a class="btn" href="${SUBSCRIBE}" rel="noopener">اشترك في القناة</a></div></header>
 <main class="wrap">${body}</main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${NAME}</span><a href="${CHANNEL}">قناتنا على يوتيوب</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><span>موقع معجبين غير رسمي، غير تابع للسيدة فيروز أو لأصحاب حقوق أغانيها.</span></div></footer>
+<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${NAME}</span><a href="${CHANNEL}">قناتنا على يوتيوب</a><a href="/privacy/">سياسة الخصوصية</a><a href="mailto:${CONTACT}">تواصل معنا</a><span>موقع معجبين غير رسمي، غير تابع للسيدة فيروز أو لأصحاب حقوق أغانيها.</span></div></footer>
 ${player ? PLAYER_JS : ''}
 </body></html>`;
 }
@@ -182,10 +182,6 @@ const videoSchema = v => ({
 
 // ---- build ----
 (async () => {
-  if (!SITE.includes('YOUR-DOMAIN') && Object.values(OWNER).some(v => !v)) {
-    console.error('✖ Fill in OWNER (name, street, city, email) in build.js before publishing: the Impressum is required by law.');
-    process.exit(1);
-  }
   const videos = await loadVideos();
   const top = [...videos].sort((a, b) => b.views - a.views);
   const out = path.join(__dirname, 'site');
@@ -252,7 +248,7 @@ const videoSchema = v => ({
       body: `<div class="crumbs"><a href="/">الرئيسية</a>${v.topics[0] ? ` › <a href="/${v.topics[0].slug}/">${v.topics[0].name}</a>` : ''}</div>
 <h1>${esc(v.t)}</h1>
 <div class="player"><button type="button" data-id="${v.id}" aria-label="تشغيل: ${esc(v.t)}"><img src="${img(v.id)}" width="480" height="360" fetchpriority="high" alt="${esc(v.t)}"><span class="play"></span></button></div>
-<p class="meta">${v.seconds ? `المدة: ${hms(v.seconds)} · ` : ''}نُشر في ${arDate(v.date)} · عند التشغيل يتم الاتصال بيوتيوب (<a href="/datenschutz/">Datenschutz</a>)</p>
+<p class="meta">${v.seconds ? `المدة: ${hms(v.seconds)} · ` : ''}نُشر في ${arDate(v.date)} · عند التشغيل يتم الاتصال بيوتيوب (<a href="/privacy/">الخصوصية</a>)</p>
 <div class="actions"><a class="btn" href="${watch}" rel="noopener">شاهد على يوتيوب</a><a class="btn alt" href="${SUBSCRIBE}" rel="noopener">اشترك في القناة</a></div>
 <h2>عن هذا الفيديو</h2>${(v.p.length ? v.p : [v.t]).map(p => `<p>${esc(noEmoji(p))}</p>`).join('')}
 ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
@@ -260,24 +256,18 @@ ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
     });
   }
 
-  // legal pages, filled from OWNER
-  const o = Object.fromEntries(Object.entries(OWNER).map(([k, v]) => [k, esc(v || `[${k}]`)]));
-  const addr = `${o.name}<br>${o.street}<br>${o.city}`;
-  const legal = (url, h, html) => write(url, page({ url, title: `${h} – ${NAME}`, desc: h, img: thumb(top[0].id),
-    body: `<div lang="de" dir="ltr"><h1>${h}</h1>${html}</div>` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
-  legal('/impressum/', 'Impressum', `<p>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)</p><p>${addr}</p>
-<h2>Kontakt</h2><p>E-Mail: <a href="mailto:${o.email}">${o.email}</a></p>
-<h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2><p>${o.name}, Anschrift wie oben</p>
-<h2>Haftung für Links</h2><p>Diese Website enthält Links zu externen Websites Dritter, insbesondere zu YouTube, auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter verantwortlich. Bei Bekanntwerden von Rechtsverletzungen entfernen wir derartige Links umgehend.</p>
-<p>Dies ist eine inoffizielle Fan-Website. Sie steht in keiner Verbindung zu Fairuz oder den Inhabern der Rechte an ihren Liedern.</p>`);
-  legal('/datenschutz/', 'Datenschutzerklärung', `<h2>1. Verantwortlicher</h2><p>${addr}<br>E-Mail: <a href="mailto:${o.email}">${o.email}</a></p>
-<h2>2. Hosting</h2><p>Diese Website wird bei GitHub Pages gehostet (GitHub Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browsertyp in Server-Logfiles, um die Website auszuliefern und ihre Sicherheit zu gewährleisten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Dabei können Daten in die USA übermittelt werden. Weitere Informationen: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
-<p>Die Namensauflösung (DNS) der Domain erfolgt über Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA). Cloudflare verarbeitet dabei nur DNS-Anfragen, nicht den Abruf der Seiten selbst.</p>
-<h2>3. Keine Cookies, kein Tracking</h2><p>Diese Website setzt keine Cookies und verwendet keine Analyse- oder Tracking-Werkzeuge. Alle Bilder werden von unserem eigenen Server geladen.</p>
-<h2>4. YouTube-Videos</h2><p>Die Videos sind im erweiterten Datenschutzmodus (youtube-nocookie.com) eingebunden und werden erst geladen, wenn Sie auf ein Vorschaubild klicken. Erst dann wird eine Verbindung zu YouTube (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland) hergestellt. Dabei werden unter anderem Ihre IP-Adresse und die aufgerufene Seite an YouTube übermittelt, und YouTube kann Cookies setzen sowie Daten in die USA übertragen. Rechtsgrundlage ist Ihre Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO). Weitere Informationen: <a href="https://policies.google.com/privacy">Datenschutzerklärung von Google</a>.</p>
-<p>Links zu unserem YouTube-Kanal sind einfache Verlinkungen. Daten werden erst übertragen, wenn Sie den Link anklicken.</p>
-<h2>5. Ihre Rechte</h2><p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit sowie auf Widerspruch (Art. 15–21 DSGVO). Eine erteilte Einwilligung können Sie jederzeit mit Wirkung für die Zukunft widerrufen. Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO). Wenden Sie sich dazu an die oben genannte E-Mail-Adresse.</p>
-<p>Stand: Dezember 2026</p>`);
+  // privacy + contact page (Arabic, with a short English summary for non-Arabic readers)
+  const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
+  write('/privacy/', page({ url: '/privacy/', title: `سياسة الخصوصية والتواصل – ${NAME}`, desc: 'سياسة الخصوصية وطريقة التواصل مع Roseyal Home', img: thumb(top[0].id),
+    body: `<h1>سياسة الخصوصية والتواصل</h1>
+<h2>التواصل</h2><p>لأي سؤال أو اقتراح أو طلب، راسلونا على: ${mail}</p>
+<h2>لا ملفات تعريف ارتباط ولا تتبّع</h2><p>هذا الموقع لا يستخدم ملفات تعريف الارتباط (الكوكيز) ولا أي أدوات إحصاء أو تتبّع. كل الصور تُحمَّل من موقعنا نفسه.</p>
+<h2>الاستضافة</h2><p>الموقع مستضاف على GitHub Pages التابعة لشركة GitHub Inc. في الولايات المتحدة. عند زيارة الموقع تسجّل خوادم GitHub بيانات تقنية ضرورية مثل عنوان IP ووقت الزيارة والصفحة المطلوبة، وذلك لتشغيل الموقع وحمايته. للمزيد: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">سياسة خصوصية GitHub</a>. يتم توجيه اسم النطاق (DNS) عبر Cloudflare.</p>
+<h2>فيديوهات يوتيوب</h2><p>الفيديوهات مضمّنة بوضع الخصوصية المحسّن (youtube-nocookie.com)، ولا يتم الاتصال بيوتيوب إلا عندما تضغطون على زر التشغيل. عندها تُرسل بيانات مثل عنوان IP إلى يوتيوب (Google)، وقد يضع يوتيوب ملفات تعريف ارتباط. للمزيد: <a href="https://policies.google.com/privacy">سياسة خصوصية Google</a>.</p>
+<h2>حقوقكم</h2><p>يمكنكم في أي وقت مراسلتنا على ${mail} للاستفسار عن بياناتكم أو طلب حذفها.</p>
+<p>موقع معجبين غير رسمي، غير تابع للسيدة فيروز أو لأصحاب حقوق أغانيها.</p>
+<div lang="en" dir="ltr"><h2>English summary</h2><p>Unofficial fan site for the Roseyal Home YouTube channel. No cookies, no tracking. Hosted on GitHub Pages. YouTube loads only when you press play. Contact: ${mail}</p></div>
+<p>آخر تحديث: ديسمبر 2026</p>` }));
 
   write('/404.html', page({ url: '/404.html', title: `الصفحة غير موجودة – ${NAME}`, desc: '', img: thumb(top[0].id),
     body: `<h1>الصفحة غير موجودة</h1><p>جرّبوا <a href="/">الصفحة الرئيسية</a> أو أشهر فيديوهاتنا:</p>${grid(top.slice(0, 3))}` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
@@ -292,6 +282,4 @@ ${urls.map(u => { const v = byUrl[u]; return `<url><loc>${SITE}${u}</loc>${v ? `
   write('/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 
   console.log(`Built ${urls.length} pages (${videos.length} videos) → site/`);
-  if (SITE.includes('YOUR-DOMAIN')) console.warn('⚠ Set SITE_URL to your real domain before deploying, e.g.  $env:SITE_URL="https://example.com"; node build.js');
-  console.warn('⚠ Fill in site/impressum and site/datenschutz text in build.js before going live.');
-})();
+  if (SITE.includes('YOUR-DOMAIN')) console.warn('⚠ Set SITE_URL to your real domain before deploying, e.g.  $env:SITE_URL="https://example.com"; node build.js');})();
