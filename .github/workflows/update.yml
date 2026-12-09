@@ -1,0 +1,33 @@
+# Checks the YouTube channel every 6 hours, adds new Fairuz videos, rebuilds and publishes the site.
+name: Update site
+on:
+  schedule: [{ cron: '0 */6 * * *' }]
+  workflow_dispatch: # "Run workflow" button for an instant update
+  push: { branches: [main] }
+
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    # Stays off until the SITE_URL variable is set (domain bought + Impressum filled in).
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node build.js
+        env: { SITE_URL: '${{ vars.SITE_URL }}' }
+      - name: Keep new videos in videos.json
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add videos.json
+          git diff --cached --quiet || (git commit -m "Add new videos" && git push)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
