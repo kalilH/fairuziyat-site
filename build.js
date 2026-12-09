@@ -160,7 +160,7 @@ ${schema ? ld(schema) : ''}
 <nav><a href="/${GUIDE.slug}/">${GUIDE.name}</a>${TOPICS.map(t => `<a href="/${t.slug}/">${t.name}</a>`).join('')}</nav>
 <a class="btn" href="${SUBSCRIBE}" rel="noopener">اشترك في القناة</a></div></header>
 <main class="wrap">${body}</main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${NAME}</span><a href="${CHANNEL}">قناتنا على يوتيوب</a><a href="/privacy/">سياسة الخصوصية</a><a href="mailto:${CONTACT}">تواصل معنا</a><span>موقع معجبين غير رسمي، غير تابع للسيدة فيروز أو لأصحاب حقوق أغانيها.</span></div></footer>
+<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${NAME}</span><a href="${CHANNEL}">قناتنا على يوتيوب</a><a href="/privacy/">سياسة الخصوصية</a></div></footer>
 ${player ? PLAYER_JS : ''}
 </body></html>`;
 }
@@ -265,8 +265,7 @@ ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
 <h2>الاستضافة</h2><p>الموقع مستضاف على GitHub Pages التابعة لشركة GitHub Inc. في الولايات المتحدة. عند زيارة الموقع تسجّل خوادم GitHub بيانات تقنية ضرورية مثل عنوان IP ووقت الزيارة والصفحة المطلوبة، وذلك لتشغيل الموقع وحمايته. للمزيد: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">سياسة خصوصية GitHub</a>. يتم توجيه اسم النطاق (DNS) عبر Cloudflare.</p>
 <h2>فيديوهات يوتيوب</h2><p>الفيديوهات مضمّنة بوضع الخصوصية المحسّن (youtube-nocookie.com)، ولا يتم الاتصال بيوتيوب إلا عندما تضغطون على زر التشغيل. عندها تُرسل بيانات مثل عنوان IP إلى يوتيوب (Google)، وقد يضع يوتيوب ملفات تعريف ارتباط. للمزيد: <a href="https://policies.google.com/privacy">سياسة خصوصية Google</a>.</p>
 <h2>حقوقكم</h2><p>يمكنكم في أي وقت مراسلتنا على ${mail} للاستفسار عن بياناتكم أو طلب حذفها.</p>
-<p>موقع معجبين غير رسمي، غير تابع للسيدة فيروز أو لأصحاب حقوق أغانيها.</p>
-<div lang="en" dir="ltr"><h2>English summary</h2><p>Unofficial fan site for the Roseyal Home YouTube channel. No cookies, no tracking. Hosted on GitHub Pages. YouTube loads only when you press play. Contact: ${mail}</p></div>
+<div lang="en" dir="ltr"><h2>English summary</h2><p>Website of the Roseyal Home YouTube channel. No cookies, no tracking. Hosted on GitHub Pages. YouTube loads only when you press play. Contact: ${mail}</p></div>
 <p>آخر تحديث: ديسمبر 2026</p>` }));
 
   write('/404.html', page({ url: '/404.html', title: `الصفحة غير موجودة – ${NAME}`, desc: '', img: thumb(top[0].id),
