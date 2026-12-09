@@ -21,7 +21,7 @@ A static website built from `videos.json` by `build.js` (Node 18+, no packages t
 ## What is on the site
 - `/`: most-viewed videos, mood links, and all Fairuz videos
 - `/fairuz-morning-songs/`: guide article aimed at the search phrase "أجمل أغاني فيروز الصباحية"
-- `/winter/ /autumn/ /nature/`: mood pages with original intro text
+- `/coffee/ /winter/ /autumn/ /nature/`: mood pages with original intro text
 - `/v/<id>/`: one page per video with a fast player (YouTube loads only when the visitor clicks play), the description, related videos, and "watch on YouTube" and subscribe buttons
 - `sitemap.xml` with video entries, `robots.txt`, VideoObject/Breadcrumb structured data, and Open Graph tags for WhatsApp and Facebook previews
 
