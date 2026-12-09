@@ -11,7 +11,7 @@ const SUBSCRIBE = CHANNEL + '?sub_confirmation=1';
 const NAME = 'Roseyal Home';
 const FILTER = /فيروز/; // only videos whose title matches go on the site
 // Impressum (required in Germany). The build refuses to publish to a real domain while these are empty.
-const OWNER = { name: '', street: '', city: '', email: '' };
+const OWNER = { name: '', street: '', city: '', email: 'kontakt@fairuziyat.com' };
 
 const TOPICS = [
   { slug: 'winter', name: 'فيروزيات الشتاء', title: 'فيروزيات الصباح في الشتاء | أغاني فيروز مع أجواء شتوية دافئة',
