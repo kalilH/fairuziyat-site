@@ -10,6 +10,8 @@ const CHANNEL = 'https://www.youtube.com/@Roseyal_Home';
 const SUBSCRIBE = CHANNEL + '?sub_confirmation=1';
 const NAME = 'Roseyal Home';
 const FILTER = /فيروز/; // only videos whose title matches go on the site
+// Impressum (required in Germany). The build refuses to publish to a real domain while these are empty.
+const OWNER = { name: '', street: '', city: '', email: '' };
 
 const TOPICS = [
   { slug: 'winter', name: 'فيروزيات الشتاء', title: 'فيروزيات الصباح في الشتاء | أغاني فيروز مع أجواء شتوية دافئة',
@@ -70,7 +72,17 @@ const arDate = d => new Date(d.slice(0, 10)).toLocaleDateString('ar', { year: 'n
 const CTA_LINE = /اشترا?ك|اشتركوا|جرس|لايك|الإعجاب|Roseyal_Home#/;
 const paras = d => d.split('\n').map(l => l.trim()).filter(l => l.length > 2 && !l.startsWith('#') && !CTA_LINE.test(l));
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
-const thumb = (id, q = 'hqdefault') => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
+// Thumbnails are copied to /img at build time: no Google request until a visitor presses play (GDPR), and images index under our domain.
+const img = (id, q = 'hqdefault') => `/img/${id}-${q}.jpg`;
+const thumb = (id, q) => SITE + img(id, q);
+async function saveThumbs(videos, out) {
+  fs.mkdirSync(path.join(out, 'img'), { recursive: true });
+  await Promise.all(videos.flatMap(v => ['mqdefault', 'hqdefault'].map(async q => {
+    const r = await fetch(`https://i.ytimg.com/vi/${v.id}/${q}.jpg`).catch(() => null);
+    if (r && r.ok) fs.writeFileSync(path.join(out, img(v.id, q)), Buffer.from(await r.arrayBuffer()));
+    else console.warn('thumbnail missing:', v.id, q);
+  })));
+}
 
 // ---- data: merge newest uploads from the channel RSS (15 latest) ----
 async function loadVideos() {
@@ -145,7 +157,6 @@ function page({ title, desc, url, img, body, schema, player }) {
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#3b2a20">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
-<link rel="preconnect" href="https://i.ytimg.com">
 <style>${CSS}</style>
 ${schema ? ld(schema) : ''}
 </head><body>
@@ -158,7 +169,7 @@ ${player ? PLAYER_JS : ''}
 </body></html>`;
 }
 
-const card = v => `<a class="card" href="/v/${v.id}/"><img src="${thumb(v.id, 'mqdefault')}" width="320" height="180" loading="lazy" decoding="async" alt="${esc(v.t)}">${v.seconds ? `<span class="dur">${hms(v.seconds)}</span>` : ''}<h3>${esc(v.t)}</h3></a>`;
+const card = v => `<a class="card" href="/v/${v.id}/"><img src="${img(v.id, 'mqdefault')}" width="320" height="180" loading="lazy" decoding="async" alt="${esc(v.t)}">${v.seconds ? `<span class="dur">${hms(v.seconds)}</span>` : ''}<h3>${esc(v.t)}</h3></a>`;
 const grid = vs => `<div class="grid">${vs.map(card).join('')}</div>`;
 const cta = `<div class="cta"><p>فيديو جديد من فيروزيات الصباح كل يومين أو ثلاثة. اشتركوا ليصلكم كل جديد ☕</p><a class="btn" href="${SUBSCRIBE}" rel="noopener">اشترك في ${NAME} على يوتيوب</a></div>`;
 const chips = ts => `<div class="chips">${ts.map(t => `<a href="/${t.slug}/">${t.name}</a>`).join('')}</div>`;
@@ -166,7 +177,7 @@ const videoUrl = v => `${SITE}/v/${v.id}/`;
 const crumbs = (items) => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + url })) });
 const videoSchema = v => ({
   '@type': 'VideoObject', name: v.t, description: noEmoji(v.p.join(' ') || v.t).slice(0, 2000),
-  thumbnailUrl: [thumb(v.id, 'maxresdefault'), thumb(v.id)], uploadDate: v.date,
+  thumbnailUrl: thumb(v.id), uploadDate: v.date,
   ...(v.seconds && { duration: isoDur(v.seconds) }),
   embedUrl: `https://www.youtube.com/embed/${v.id}`, url: videoUrl(v),
   ...(v.views && { interactionStatistic: { '@type': 'InteractionCounter', interactionType: { '@type': 'WatchAction' }, userInteractionCount: v.views } }),
@@ -175,10 +186,15 @@ const videoSchema = v => ({
 
 // ---- build ----
 (async () => {
+  if (!SITE.includes('YOUR-DOMAIN') && Object.values(OWNER).some(v => !v)) {
+    console.error('✖ Fill in OWNER (name, street, city, email) in build.js before publishing: the Impressum is required by law.');
+    process.exit(1);
+  }
   const videos = await loadVideos();
   const top = [...videos].sort((a, b) => b.views - a.views);
   const out = path.join(__dirname, 'site');
   fs.rmSync(out, { recursive: true, force: true });
+  await saveThumbs(videos, out);
   const write = (url, html) => { const f = path.join(out, url, url.endsWith('.xml') || url.endsWith('.txt') || url.endsWith('.html') ? '' : 'index.html'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
   const urls = [];
   const emit = (url, opts) => { write(url, page({ url, ...opts })); urls.push(url); };
@@ -239,8 +255,8 @@ const videoSchema = v => ({
         crumbs([['الرئيسية', '/'], ...(v.topics[0] ? [[v.topics[0].name, `/${v.topics[0].slug}/`]] : []), [v.t, `/v/${v.id}/`]])] },
       body: `<div class="crumbs"><a href="/">الرئيسية</a>${v.topics[0] ? ` › <a href="/${v.topics[0].slug}/">${v.topics[0].name}</a>` : ''}</div>
 <h1>${esc(v.t)}</h1>
-<div class="player"><button type="button" data-id="${v.id}" aria-label="تشغيل: ${esc(v.t)}"><img src="${thumb(v.id)}" width="480" height="360" fetchpriority="high" alt="${esc(v.t)}"><span class="play"></span></button></div>
-<p class="meta">${v.seconds ? `المدة: ${hms(v.seconds)} · ` : ''}نُشر في ${arDate(v.date)}</p>
+<div class="player"><button type="button" data-id="${v.id}" aria-label="تشغيل: ${esc(v.t)}"><img src="${img(v.id)}" width="480" height="360" fetchpriority="high" alt="${esc(v.t)}"><span class="play"></span></button></div>
+<p class="meta">${v.seconds ? `المدة: ${hms(v.seconds)} · ` : ''}نُشر في ${arDate(v.date)} · عند التشغيل يتم الاتصال بيوتيوب (<a href="/datenschutz/">Datenschutz</a>)</p>
 <div class="actions"><a class="btn" href="${watch}" rel="noopener">شاهد على يوتيوب</a><a class="btn alt" href="${SUBSCRIBE}" rel="noopener">اشترك في القناة</a></div>
 <h2>عن هذا الفيديو</h2>${(v.p.length ? v.p : [v.t]).map(p => `<p>${esc(noEmoji(p))}</p>`).join('')}
 ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
@@ -249,10 +265,23 @@ ${v.topics.length ? `<h2>الأجواء</h2>${chips(v.topics)}` : ''}
   }
 
   // legal pages (Germany: required). Fill in before going live.
-  const legal = (url, h) => write(url, page({ url, title: `${h} – ${NAME}`, desc: h, img: thumb(top[0].id),
-    body: `<h1>${h}</h1><p><strong>TODO:</strong> Fill in before publishing (e.g. with the free generator at e-recht24.de).</p>` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
-  legal('/impressum/', 'Impressum');
-  legal('/datenschutz/', 'Datenschutzerklärung');
+  const o = Object.fromEntries(Object.entries(OWNER).map(([k, v]) => [k, esc(v || `[${k}]`)]));
+  const addr = `${o.name}<br>${o.street}<br>${o.city}<br>Deutschland`;
+  const legal = (url, h, html) => write(url, page({ url, title: `${h} – ${NAME}`, desc: h, img: thumb(top[0].id),
+    body: `<div lang="de" dir="ltr"><h1>${h}</h1>${html}</div>` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
+  legal('/impressum/', 'Impressum', `<p>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)</p><p>${addr}</p>
+<h2>Kontakt</h2><p>E-Mail: <a href="mailto:${o.email}">${o.email}</a></p>
+<h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2><p>${o.name}, Anschrift wie oben</p>
+<h2>Haftung für Links</h2><p>Diese Website enthält Links zu externen Websites Dritter, insbesondere zu YouTube, auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter verantwortlich. Bei Bekanntwerden von Rechtsverletzungen entfernen wir derartige Links umgehend.</p>
+<p>Dies ist eine inoffizielle Fan-Website. Sie steht in keiner Verbindung zu Fairuz oder den Inhabern der Rechte an ihren Liedern.</p>`);
+  legal('/datenschutz/', 'Datenschutzerklärung', `<h2>1. Verantwortlicher</h2><p>${addr}<br>E-Mail: <a href="mailto:${o.email}">${o.email}</a></p>
+<h2>2. Hosting</h2><p>Diese Website wird bei GitHub Pages gehostet (GitHub Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browsertyp in Server-Logfiles, um die Website auszuliefern und ihre Sicherheit zu gewährleisten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Dabei können Daten in die USA übermittelt werden. Weitere Informationen: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
+<p>Die Namensauflösung (DNS) der Domain erfolgt über Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA). Cloudflare verarbeitet dabei nur DNS-Anfragen, nicht den Abruf der Seiten selbst.</p>
+<h2>3. Keine Cookies, kein Tracking</h2><p>Diese Website setzt keine Cookies und verwendet keine Analyse- oder Tracking-Werkzeuge. Alle Bilder werden von unserem eigenen Server geladen.</p>
+<h2>4. YouTube-Videos</h2><p>Die Videos sind im erweiterten Datenschutzmodus (youtube-nocookie.com) eingebunden und werden erst geladen, wenn Sie auf ein Vorschaubild klicken. Erst dann wird eine Verbindung zu YouTube (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland) hergestellt. Dabei werden unter anderem Ihre IP-Adresse und die aufgerufene Seite an YouTube übermittelt, und YouTube kann Cookies setzen sowie Daten in die USA übertragen. Rechtsgrundlage ist Ihre Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO). Weitere Informationen: <a href="https://policies.google.com/privacy">Datenschutzerklärung von Google</a>.</p>
+<p>Links zu unserem YouTube-Kanal sind einfache Verlinkungen. Daten werden erst übertragen, wenn Sie den Link anklicken.</p>
+<h2>5. Ihre Rechte</h2><p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit sowie auf Widerspruch (Art. 15–21 DSGVO). Eine erteilte Einwilligung können Sie jederzeit mit Wirkung für die Zukunft widerrufen. Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO). Wenden Sie sich dazu an die oben genannte E-Mail-Adresse.</p>
+<p>Stand: Dezember 2026</p>`);
 
   write('/404.html', page({ url: '/404.html', title: `الصفحة غير موجودة – ${NAME}`, desc: '', img: thumb(top[0].id),
     body: `<h1>الصفحة غير موجودة</h1><p>جرّبوا <a href="/">الصفحة الرئيسية</a> أو أشهر فيديوهاتنا:</p>${grid(top.slice(0, 3))}` }).replace('<head>', '<head><meta name="robots" content="noindex">'));
